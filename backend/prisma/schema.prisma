@@ -1,0 +1,46 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Expense {
+  id           String    @id @default(cuid())
+  date         DateTime
+  valueDate    DateTime?
+  description  String
+  amount       Decimal   @db.Decimal(12, 2)
+  currency     String    @default("EUR")
+  method       String?
+  balance      Decimal?  @db.Decimal(14, 2)
+  source       String // pendiente | contabilizado
+  isAdjusted   Boolean   @default(false) // Si está anulado/compensado
+  adjustedById String? // ID del gasto/ingreso que lo ajustó
+  expenseType  String? // obligatorio | capricho - Gastos recurrentes/inevitables vs discrecionales
+  notes        String? // Notas adicionales del usuario
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  categoryId String?
+  category   Category? @relation(fields: [categoryId], references: [id])
+}
+
+model CategorizationRule {
+  id        String   @id @default(cuid())
+  match     String   @unique // Patrón regex
+  category  String
+  order     Int      @default(0) // Orden de aplicación
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Category {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  icon     String?
+  color    String?
+  expenses Expense[]
+}

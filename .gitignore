@@ -1,0 +1,59 @@
+# Variables de entorno
+.env
+.env.local
+.env.development
+.env.production
+.env.test
+.env.*.local
+
+# Dependencias
+node_modules/
+**/node_modules/
+
+# Build outputs
+dist/
+**/dist/
+build/
+**/build/
+*.tsbuildinfo
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Archivos de upload
+uploads/
+**/uploads/*.xlsx
+**/uploads/*.xls
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Base de datos
+*.db
+*.sqlite
+*.sqlite3
+
+# Archivos temporales
+*.tmp
+*.temp
+.cache/
+
+# Coverage
+coverage/
+.nyc_output/
+
+# Misc
+*.pem
+.DS_Store
+Thumbs.db
+
