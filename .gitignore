@@ -6,6 +6,8 @@
 .env.test
 .env.*.local
 
+# NOTA: .env.example SÍ debe subirse (contiene plantillas sin datos sensibles)
+
 # Dependencias
 node_modules/
 **/node_modules/
@@ -30,18 +32,34 @@ uploads/
 **/uploads/*.xlsx
 **/uploads/*.xls
 
+# Archivos Excel de ejemplo/movimientos bancarios (contienen datos sensibles)
+*.xlsx
+*.xls
+*.csv
+!**/node_modules/**/*.xlsx
+!**/node_modules/**/*.xls
+!**/node_modules/**/*.csv
+
+# Carpeta para excels de ejemplo (no subir)
+sample-excels/
+example-files/
+bank-statements/
+
 # IDE
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
-.DS_Store
 
 # Base de datos
 *.db
 *.sqlite
 *.sqlite3
+
+# Prisma
+# Mantener schema.prisma y migraciones, pero ignorar logs de Prisma
+prisma/migrations/.migration_lock
 
 # Archivos temporales
 *.tmp
@@ -52,8 +70,27 @@ uploads/
 coverage/
 .nyc_output/
 
-# Misc
-*.pem
+# Archivos del sistema
 .DS_Store
 Thumbs.db
+desktop.ini
+
+# Archivos de seguridad
+*.pem
+*.key
+*.cert
+
+# PIDs de procesos
+*.pid
+.pid
+backend.pid
+frontend.pid
+
+# Archivos de configuración local del sistema
+.cursor/
+.cursorignore
+
+# Archivos de build específicos
+*.map
+sourcemaps/
 
