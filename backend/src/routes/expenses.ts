@@ -126,8 +126,19 @@ router.get('/', async (req, res) => {
       prisma.expense.count({ where })
     ]);
 
+    // Normalizar Decimal a números para evitar problemas de serialización
+    const normalizedExpenses = expenses.map((expense: any) => ({
+      ...expense,
+      amount: typeof expense.amount === 'object' && 'toNumber' in expense.amount
+        ? expense.amount.toNumber()
+        : Number(expense.amount),
+      balance: expense.balance && typeof expense.balance === 'object' && 'toNumber' in expense.balance
+        ? expense.balance.toNumber()
+        : expense.balance ? Number(expense.balance) : null
+    }));
+
     res.json({
-      expenses,
+      expenses: normalizedExpenses,
       pagination: {
         page,
         limit,

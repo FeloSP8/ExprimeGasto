@@ -46,18 +46,66 @@ router.get('/', async (req, res) => {
   }
 });
 
+// Función para aplicar una regla a gastos existentes
+async function applyRuleToExistingExpenses(match: string, categoryName: string) {
+  try {
+    const regex = new RegExp(match, 'i');
+    
+    // Obtener o crear la categoría
+    const category = await prisma.category.upsert({
+      where: { name: categoryName },
+      update: {},
+      create: { name: categoryName }
+    });
+
+    // Obtener todos los gastos (con o sin categoría) en lotes para mejor rendimiento
+    const expenses = await prisma.expense.findMany({
+      select: {
+        id: true,
+        description: true,
+        categoryId: true
+      }
+    });
+
+    // Filtrar los gastos que coinciden con la regla
+    const matchingExpenseIds = expenses
+      .filter(expense => regex.test(expense.description))
+      .map(expense => expense.id);
+
+    if (matchingExpenseIds.length === 0) {
+      return 0;
+    }
+
+    // Actualizar todos los gastos que coinciden en una sola operación
+    await prisma.expense.updateMany({
+      where: {
+        id: { in: matchingExpenseIds }
+      },
+      data: {
+        categoryId: category.id
+      }
+    });
+
+    return matchingExpenseIds.length;
+  } catch (error: any) {
+    console.error('Error al aplicar regla a gastos existentes:', error);
+    throw error;
+  }
+}
+
 // POST /categorization-rules - Crear nueva regla
 router.post('/', async (req, res) => {
   try {
-    const { match, category, order } = req.body;
+    const { match, category, order, applyToExisting } = req.body;
     
     if (!match || !category) {
       return res.status(400).json({ error: 'match y category son requeridos' });
     }
 
     // Validar que la regex sea válida
+    let regex: RegExp;
     try {
-      new RegExp(match, 'i');
+      regex = new RegExp(match, 'i');
     } catch (regexError) {
       return res.status(400).json({ error: 'Patrón regex inválido' });
     }
@@ -70,7 +118,23 @@ router.post('/', async (req, res) => {
       }
     });
 
-    res.status(201).json(rule);
+    // Si se solicita aplicar a gastos existentes
+    let updatedExpensesCount = 0;
+    if (applyToExisting === true) {
+      try {
+        updatedExpensesCount = await applyRuleToExistingExpenses(match, category);
+        console.log(`✅ Regla aplicada a ${updatedExpensesCount} gastos existentes`);
+      } catch (applyError: any) {
+        console.error('Error al aplicar regla a gastos existentes:', applyError);
+        // No fallar la creación de la regla si falla la aplicación
+        // Solo loguear el error
+      }
+    }
+
+    res.status(201).json({
+      ...rule,
+      updatedExpensesCount // Incluir cuántos gastos se actualizaron
+    });
   } catch (error: any) {
     console.error('Error al crear regla:', error);
     if (error.code === 'P2002') {

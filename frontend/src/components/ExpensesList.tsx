@@ -58,6 +58,9 @@ const ExpensesList = () => {
   })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [totalAmount, setTotalAmount] = useState<number>(0)
+  const [totalExpenses, setTotalExpenses] = useState<number>(0)
+  const [totalIncome, setTotalIncome] = useState<number>(0)
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
   const [showFilters, setShowFilters] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
@@ -75,6 +78,7 @@ const ExpensesList = () => {
 
   useEffect(() => {
     fetchExpenses()
+    fetchTotalAmount()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pagination.page, filters])
 
@@ -87,6 +91,50 @@ const ExpensesList = () => {
     }
   }
 
+  const buildFilterParams = () => {
+    const params: any = {}
+    
+    // Añadir filtros al request
+    if (filters.type && filters.type !== 'all') {
+      params.type = filters.type
+    }
+    if (filters.source && filters.source !== 'all') {
+      params.source = filters.source
+    }
+    if (filters.categoryId) {
+      params.categoryId = filters.categoryId
+    }
+    if (filters.month) {
+      params.month = filters.month
+    }
+    if (filters.year) {
+      params.year = filters.year
+    }
+    if (filters.startDate) {
+      params.startDate = filters.startDate
+    }
+    if (filters.endDate) {
+      params.endDate = filters.endDate
+    }
+    if (filters.minAmount) {
+      params.minAmount = parseFloat(filters.minAmount)
+    }
+    if (filters.maxAmount) {
+      params.maxAmount = parseFloat(filters.maxAmount)
+    }
+    if (filters.search && filters.search.trim()) {
+      params.search = filters.search.trim()
+    }
+    if (filters.expenseType && filters.expenseType !== 'all') {
+      params.expenseType = filters.expenseType
+    }
+    if (filters.categoryId === 'null') {
+      params.categoryId = 'null'
+    }
+    
+    return params
+  }
+
   const fetchExpenses = async () => {
     setLoading(true)
     setError(null)
@@ -94,45 +142,8 @@ const ExpensesList = () => {
     try {
       const params: any = {
         page: pagination.page,
-        limit: pagination.limit
-      }
-
-      // Añadir filtros al request
-      if (filters.type && filters.type !== 'all') {
-        params.type = filters.type
-      }
-      if (filters.source && filters.source !== 'all') {
-        params.source = filters.source
-      }
-      if (filters.categoryId) {
-        params.categoryId = filters.categoryId
-      }
-      if (filters.month) {
-        params.month = filters.month
-      }
-      if (filters.year) {
-        params.year = filters.year
-      }
-      if (filters.startDate) {
-        params.startDate = filters.startDate
-      }
-      if (filters.endDate) {
-        params.endDate = filters.endDate
-      }
-      if (filters.minAmount) {
-        params.minAmount = parseFloat(filters.minAmount)
-      }
-      if (filters.maxAmount) {
-        params.maxAmount = parseFloat(filters.maxAmount)
-      }
-      if (filters.search && filters.search.trim()) {
-        params.search = filters.search.trim()
-      }
-      if (filters.expenseType && filters.expenseType !== 'all') {
-        params.expenseType = filters.expenseType
-      }
-      if (filters.categoryId === 'null') {
-        params.categoryId = 'null'
+        limit: pagination.limit,
+        ...buildFilterParams()
       }
 
       const response = await axios.get(`${apiUrl}/expenses`, { params })
@@ -148,9 +159,78 @@ const ExpensesList = () => {
     }
   }
 
+  // Función helper para convertir amount a número
+  const toNumber = (value: any): number => {
+    if (value === null || value === undefined) return 0
+    if (typeof value === 'number') return value
+    if (typeof value === 'object' && 'toNumber' in value) {
+      return (value as any).toNumber()
+    }
+    const parsed = Number(value)
+    return isNaN(parsed) ? 0 : parsed
+  }
+
+  const fetchTotalAmount = async () => {
+    try {
+      // Obtener todos los gastos que coinciden con los filtros (sin paginación)
+      const params: any = {
+        limit: 10000, // Límite alto para obtener todos
+        ...buildFilterParams()
+      }
+
+      const response = await axios.get(`${apiUrl}/expenses`, { params })
+      const allExpenses = response.data.expenses || []
+      
+      // Calcular totales convirtiendo los amounts correctamente
+      let total = 0
+      let expensesTotal = 0
+      let incomeTotal = 0
+      
+      allExpenses.forEach((expense: Expense | any) => {
+        const amount = toNumber(expense.amount)
+        
+        total += amount
+        
+        if (amount < 0) {
+          // Es un gasto (negativo)
+          expensesTotal += Math.abs(amount)
+        } else if (amount > 0) {
+          // Es un ingreso (positivo)
+          incomeTotal += amount
+        }
+      })
+      
+      setTotalAmount(total || 0)
+      setTotalExpenses(expensesTotal || 0)
+      setTotalIncome(incomeTotal || 0)
+    } catch (err: any) {
+      console.error('Error al calcular total:', err)
+      // Si falla, calcular con los gastos visibles como fallback
+      let visibleTotal = 0
+      let visibleExpenses = 0
+      let visibleIncome = 0
+      
+      expenses.forEach(expense => {
+        const amount = toNumber(expense.amount)
+        visibleTotal += amount
+        
+        if (amount < 0) {
+          visibleExpenses += Math.abs(amount)
+        } else if (amount > 0) {
+          visibleIncome += amount
+        }
+      })
+      
+      setTotalAmount(visibleTotal || 0)
+      setTotalExpenses(visibleExpenses || 0)
+      setTotalIncome(visibleIncome || 0)
+    }
+  }
+
   const handleFilterChange = (key: keyof Filters, value: string | undefined) => {
     setFilters(prev => ({ ...prev, [key]: value }))
     setPagination(prev => ({ ...prev, page: 1 })) // Resetear a primera página
+    // El useEffect se encargará de recargar datos y recalcular totales
   }
 
   const clearFilters = () => {
@@ -182,6 +262,7 @@ const ExpensesList = () => {
       })
       setPagination(prev => ({ ...prev, page: 1 }))
       await fetchExpenses()
+      await fetchTotalAmount()
     } catch (err: any) {
       alert(err.response?.data?.error || 'Error al eliminar gastos')
       console.error(err)
@@ -325,7 +406,7 @@ const ExpensesList = () => {
                 >
                   <option value="">Todas las categorías</option>
                   <option value="null">Sin categoría</option>
-                  {categories.map((cat) => (
+                  {[...categories].sort((a, b) => a.name.localeCompare(b.name)).map((cat) => (
                     <option key={cat.id} value={cat.id}>
                       {cat.icon} {cat.name}
                     </option>
@@ -561,8 +642,9 @@ const ExpensesList = () => {
                         await axios.patch(`${apiUrl}/expenses/${expense.id}`, {
                           categoryId: newCategoryId
                         })
-                        // Refrescar la lista
+                        // Refrescar la lista y totales
                         await fetchExpenses()
+                        await fetchTotalAmount()
                       } catch (err) {
                         console.error('Error al actualizar categoría:', err)
                         alert('Error al actualizar la categoría')
@@ -577,7 +659,7 @@ const ExpensesList = () => {
                     onClick={(e) => e.stopPropagation()}
                   >
                     <option value="">Sin categoría</option>
-                    {categories.map((cat) => (
+                    {[...categories].sort((a, b) => a.name.localeCompare(b.name)).map((cat) => (
                       <option key={cat.id} value={cat.id}>
                         {cat.icon} {cat.name}
                       </option>
@@ -616,6 +698,45 @@ const ExpensesList = () => {
             ))}
           </tbody>
         </table>
+        
+        {/* Sumatorio total */}
+        <div className="border-t-2 border-gray-300 bg-gray-50">
+          <div className="px-6 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <span className="text-sm font-medium text-gray-700">
+                Total de gastos filtrados:
+              </span>
+              <span className="text-sm text-gray-500">
+                {pagination.total} {pagination.total === 1 ? 'registro' : 'registros'}
+              </span>
+            </div>
+            <div className="flex items-center gap-6">
+              {/* Total de gastos (negativos) */}
+              <div className="text-right">
+                <div className="text-xs text-gray-500 mb-1">Total Gastos</div>
+                <div className="text-lg font-bold text-red-600">
+                  {formatAmount((totalExpenses || 0) * -1)}
+                </div>
+              </div>
+              {/* Total de ingresos (positivos) */}
+              <div className="text-right">
+                <div className="text-xs text-gray-500 mb-1">Total Ingresos</div>
+                <div className="text-lg font-bold text-green-600">
+                  {formatAmount(totalIncome || 0)}
+                </div>
+              </div>
+              {/* Balance neto */}
+              <div className="text-right border-l-2 border-gray-300 pl-6">
+                <div className="text-xs text-gray-500 mb-1">Balance Neto</div>
+                <div className={`text-xl font-bold ${
+                  (totalAmount || 0) < 0 ? 'text-red-600' : (totalAmount || 0) > 0 ? 'text-green-600' : 'text-gray-600'
+                }`}>
+                  {formatAmount(totalAmount || 0)}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
       )}
 
@@ -652,6 +773,7 @@ const ExpensesList = () => {
           onSave={() => {
             setEditingExpense(null)
             fetchExpenses()
+            fetchTotalAmount()
           }}
         />
       )}

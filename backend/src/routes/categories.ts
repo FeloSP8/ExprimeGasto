@@ -12,6 +12,9 @@ router.get('/', async (req, res) => {
         _count: {
           select: { expenses: true }
         }
+      },
+      orderBy: {
+        name: 'asc'
       }
     });
 

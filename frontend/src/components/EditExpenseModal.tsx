@@ -33,6 +33,7 @@ const EditExpenseModal = ({ expense, onClose, onSave }: EditExpenseModalProps) =
   const [selectedAdjustmentId, setSelectedAdjustmentId] = useState<string>('')
   const [notes, setNotes] = useState<string>('')
   const [expenseType, setExpenseType] = useState<string>('')
+  const [expenseDate, setExpenseDate] = useState<string>('')
   const [loading, setLoading] = useState(false)
   const [searching, setSearching] = useState(false)
   const [showNewCategoryForm, setShowNewCategoryForm] = useState(false)
@@ -49,6 +50,12 @@ const EditExpenseModal = ({ expense, onClose, onSave }: EditExpenseModalProps) =
       setSelectedAdjustmentId(expense.adjustedById || '')
       setNotes(expense.notes || '')
       setExpenseType(expense.expenseType || '')
+      // Convertir fecha a formato YYYY-MM-DD para el input date
+      const date = new Date(expense.date)
+      const year = date.getFullYear()
+      const month = String(date.getMonth() + 1).padStart(2, '0')
+      const day = String(date.getDate()).padStart(2, '0')
+      setExpenseDate(`${year}-${month}-${day}`)
       fetchCategories()
     }
   }, [expense])
@@ -132,6 +139,11 @@ const EditExpenseModal = ({ expense, onClose, onSave }: EditExpenseModalProps) =
         expenseType: expenseType || null
       }
 
+      // Si se cambió la fecha, incluirla en el update
+      if (expenseDate) {
+        updateData.date = new Date(expenseDate)
+      }
+
       // Si se seleccionó un ajuste, marcar ambos como ajustados
       if (selectedAdjustmentId) {
         updateData.isAdjusted = true
@@ -199,11 +211,26 @@ const EditExpenseModal = ({ expense, onClose, onSave }: EditExpenseModalProps) =
           <div className="mb-6 p-4 bg-gray-50 rounded-lg">
             <p className="font-semibold text-gray-700 mb-2">{expense.description}</p>
             <div className="flex items-center gap-4 text-sm text-gray-600">
-              <span>📅 {formatDate(expense.date)}</span>
               <span className={`font-bold ${expense.amount < 0 ? 'text-red-600' : 'text-green-600'}`}>
                 {formatAmount(expense.amount)}
               </span>
             </div>
+          </div>
+
+          {/* Fecha */}
+          <div className="mb-6">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              📅 Fecha
+            </label>
+            <input
+              type="date"
+              value={expenseDate}
+              onChange={(e) => setExpenseDate(e.target.value)}
+              className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-limon-500 focus:border-limon-500"
+            />
+            <p className="text-xs text-gray-500 mt-1">
+              Fecha contable del movimiento
+            </p>
           </div>
 
           {/* Categoría */}
@@ -263,7 +290,7 @@ const EditExpenseModal = ({ expense, onClose, onSave }: EditExpenseModalProps) =
               className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-limon-500 focus:border-limon-500"
             >
               <option value="">Sin categoría</option>
-              {categories.map((cat) => (
+              {[...categories].sort((a, b) => a.name.localeCompare(b.name)).map((cat) => (
                 <option key={cat.id} value={cat.id}>
                   {cat.icon || ''} {cat.name}
                 </option>

@@ -24,7 +24,8 @@ const CategorizationRulesManager = () => {
   const [formData, setFormData] = useState({
     match: '',
     category: '',
-    order: 0
+    order: 0,
+    applyToExisting: false
   })
   const [showCategoryModal, setShowCategoryModal] = useState(false)
   const [showRegexAssistant, setShowRegexAssistant] = useState(false)
@@ -90,9 +91,25 @@ const CategorizationRulesManager = () => {
 
     try {
       if (editingRule) {
-        await axios.patch(`${apiUrl}/categorization-rules/${editingRule.id}`, formData)
+        // Al editar, no aplicamos a existentes (solo al crear)
+        const { applyToExisting, ...dataToSend } = formData
+        await axios.patch(`${apiUrl}/categorization-rules/${editingRule.id}`, dataToSend)
+        alert('✅ Regla actualizada correctamente')
       } else {
-        await axios.post(`${apiUrl}/categorization-rules`, formData)
+        // Al crear, incluir el flag de aplicar a existentes
+        const response = await axios.post(`${apiUrl}/categorization-rules`, formData)
+        
+        // Mostrar mensaje con información sobre cuántos gastos se actualizaron
+        if (formData.applyToExisting && response.data.updatedExpensesCount !== undefined) {
+          const count = response.data.updatedExpensesCount
+          if (count > 0) {
+            alert(`✅ Regla creada y aplicada a ${count} ${count === 1 ? 'gasto existente' : 'gastos existentes'}`)
+          } else {
+            alert('✅ Regla creada (no se encontraron gastos que coincidan con el patrón)')
+          }
+        } else {
+          alert('✅ Regla creada correctamente')
+        }
       }
 
       await fetchRules()
@@ -107,7 +124,8 @@ const CategorizationRulesManager = () => {
     setFormData({
       match: rule.match,
       category: rule.category,
-      order: rule.order
+      order: rule.order,
+      applyToExisting: false // Al editar, no mostrar esta opción
     })
     setShowForm(true)
   }
@@ -124,7 +142,7 @@ const CategorizationRulesManager = () => {
   }
 
   const resetForm = () => {
-    setFormData({ match: '', category: '', order: 0 })
+    setFormData({ match: '', category: '', order: 0, applyToExisting: false })
     setEditingRule(null)
     setShowForm(false)
   }
@@ -330,7 +348,7 @@ const CategorizationRulesManager = () => {
                 required
               >
                 <option value="">Selecciona una categoría</option>
-                {categories.map((cat) => (
+                {[...categories].sort((a, b) => a.name.localeCompare(b.name)).map((cat) => (
                   <option key={cat.id} value={cat.name}>
                     {cat.icon || ''} {cat.name}
                   </option>
@@ -356,6 +374,27 @@ const CategorizationRulesManager = () => {
                 Las reglas se aplican en orden ascendente
               </p>
             </div>
+
+            {!editingRule && (
+              <div className="bg-limon-50 border border-limon-200 rounded-lg p-4">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.applyToExisting}
+                    onChange={(e) => setFormData({ ...formData, applyToExisting: e.target.checked })}
+                    className="mt-1 w-5 h-5 text-limon-600 border-gray-300 rounded focus:ring-limon-500"
+                  />
+                  <div>
+                    <p className="text-sm font-medium text-gray-800">
+                      ✨ Aplicar esta regla a gastos existentes
+                    </p>
+                    <p className="text-xs text-gray-600 mt-1">
+                      Si está marcado, la regla se aplicará a todos los gastos existentes (tengan categoría o no) que coincidan con el patrón. Esto puede actualizar categorías ya asignadas.
+                    </p>
+                  </div>
+                </label>
+              </div>
+            )}
 
             <div className="flex gap-3">
               <button

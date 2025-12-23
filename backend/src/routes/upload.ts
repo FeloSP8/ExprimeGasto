@@ -42,13 +42,19 @@ router.post('/', upload.single('file'), async (req, res) => {
 
     const result = await processExcelFile(req.file.path);
 
+    let message = '🍋 Excel exprimido con éxito';
+    if (result.summary.stoppedAtDuplicate) {
+      message = `✅ Importación detenida: se encontró un duplicado en la fila ${result.summary.duplicateFoundAt}. Se importaron ${result.summary.imported} registros nuevos antes del duplicado.`;
+    }
+
     res.json({
-      message: '🍋 Excel exprimido con éxito',
+      message,
       summary: result.summary,
       imported: result.imported,
       skipped: result.skipped,
       warnings: result.warnings,
-      errors: result.errors
+      errors: result.errors,
+      duplicate: result.duplicate
     });
   } catch (error: any) {
     console.error('Error al procesar archivo:', error);

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Cuerpo del limón -->
+  <ellipse cx="50" cy="55" rx="35" ry="40" fill="#FFE135" stroke="#FFD700" stroke-width="2"/>
+  
+  <!-- Textura del limón -->
+  <ellipse cx="50" cy="55" rx="30" ry="35" fill="none" stroke="#FFD700" stroke-width="1" opacity="0.3"/>
+  <ellipse cx="45" cy="50" rx="8" ry="12" fill="#FFE135" opacity="0.5"/>
+  <ellipse cx="55" cy="60" rx="8" ry="12" fill="#FFE135" opacity="0.5"/>
+  
+  <!-- Hojas pequeñas en la parte superior -->
+  <path d="M 35 25 Q 30 20, 40 18 Q 38 22, 35 25" fill="#228B22" stroke="#006400" stroke-width="1"/>
+  <path d="M 50 20 Q 45 15, 55 13 Q 53 17, 50 20" fill="#228B22" stroke="#006400" stroke-width="1"/>
+  <path d="M 65 25 Q 70 20, 60 18 Q 62 22, 65 25" fill="#228B22" stroke="#006400" stroke-width="1"/>
+  
+  <!-- Detalle superior (punta) -->
+  <ellipse cx="50" cy="20" rx="12" ry="8" fill="#FFFACD" opacity="0.6"/>
+</svg>
+
+
+
+
+
+
+
+

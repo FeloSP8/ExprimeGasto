@@ -13,6 +13,13 @@ interface UploadResult {
     skipped?: number
     warnings?: number
     errors: number
+    stoppedAtDuplicate?: boolean
+    duplicateFoundAt?: number
+  }
+  duplicate?: {
+    row: number
+    data: any
+    existing: any
   }
   imported?: Array<{
     source: string
@@ -148,11 +155,30 @@ const FileUpload = ({ onUploadSuccess }: FileUploadProps) => {
 
       {result && (
         <div className="space-y-4">
-          <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-            <p className="font-bold text-green-800 mb-2">✅ {result.message}</p>
-            <div className="text-sm text-green-700 space-y-1">
+          <div className={`border rounded-lg p-4 ${
+            result.summary.stoppedAtDuplicate 
+              ? 'bg-blue-50 border-blue-200' 
+              : 'bg-green-50 border-green-200'
+          }`}>
+            <p className={`font-bold mb-2 ${
+              result.summary.stoppedAtDuplicate 
+                ? 'text-blue-800' 
+                : 'text-green-800'
+            }`}>
+              {result.summary.stoppedAtDuplicate ? '🛑' : '✅'} {result.message}
+            </p>
+            <div className={`text-sm space-y-1 ${
+              result.summary.stoppedAtDuplicate 
+                ? 'text-blue-700' 
+                : 'text-green-700'
+            }`}>
               <p>📊 Total: {result.summary.totalRows} filas</p>
               <p>✅ Importados: {result.summary.imported}</p>
+              {result.summary.stoppedAtDuplicate && (
+                <p className="font-semibold">
+                  🛑 Importación detenida en fila {result.summary.duplicateFoundAt} (duplicado encontrado)
+                </p>
+              )}
               {result.summary.skipped !== undefined && result.summary.skipped > 0 && (
                 <p className="text-blue-700">
                   ⏭️ Saltados: {result.summary.skipped} (duplicados exactos - se respetaron tus cambios)
@@ -168,6 +194,40 @@ const FileUpload = ({ onUploadSuccess }: FileUploadProps) => {
               )}
             </div>
           </div>
+
+          {result.duplicate && (
+            <div className="bg-blue-50 border-2 border-blue-300 rounded-lg p-4">
+              <p className="font-bold text-blue-800 mb-3">
+                🛑 Duplicado Encontrado - Importación Detenida
+              </p>
+              <p className="text-sm text-blue-700 mb-3">
+                Se encontró un registro duplicado en la fila {result.duplicate.row}. 
+                La importación se detuvo automáticamente para evitar duplicados. 
+                Se importaron {result.summary.imported} registros nuevos antes del duplicado.
+              </p>
+              <div className="bg-white border border-blue-200 rounded p-3 text-sm">
+                <p className="font-semibold text-blue-700 mb-2">Registro duplicado:</p>
+                <div className="space-y-1 text-gray-700">
+                  <p><strong>Fila:</strong> {result.duplicate.row}</p>
+                  <p><strong>Descripción:</strong> {result.duplicate.data?.description}</p>
+                  <p><strong>Importe:</strong> {result.duplicate.data?.amount}€</p>
+                  <p><strong>Fecha:</strong> {result.duplicate.data?.bookingDate}</p>
+                  <p><strong>Fuente:</strong> {result.duplicate.data?.source}</p>
+                </div>
+                {result.duplicate.existing && (
+                  <div className="mt-3 pt-3 border-t border-blue-200">
+                    <p className="font-semibold text-blue-700 mb-2">Registro existente (duplicado):</p>
+                    <div className="space-y-1 text-gray-600 text-xs">
+                      <p><strong>ID:</strong> {result.duplicate.existing.id}</p>
+                      <p><strong>Fecha:</strong> {new Date(result.duplicate.existing.date).toLocaleDateString('es-ES')}</p>
+                      <p><strong>Descripción:</strong> {result.duplicate.existing.description}</p>
+                      <p><strong>Importe:</strong> {result.duplicate.existing.amount}€</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {result.skipped && result.skipped.length > 0 && (
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">

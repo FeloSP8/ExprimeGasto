@@ -21,11 +21,14 @@ interface ProcessResult {
     skipped: number;
     warnings: number;
     errors: number;
+    stoppedAtDuplicate?: boolean;
+    duplicateFoundAt?: number;
   };
   imported: BankRow[];
   skipped: Array<{ row: number; reason: string; data: any }>;
   warnings: Array<{ row: number; reason: string; data: any; existing?: any }>;
   errors: Array<{ row: number; error: string; data: any }>;
+  duplicate?: { row: number; data: BankRow; existing: any };
 }
 
 // Convertir fecha DD/MM/YYYY a ISO YYYY-MM-DD
@@ -293,17 +296,65 @@ export async function processExcelFile(filePath: string): Promise<ProcessResult>
         continue;
       }
 
-      // El Excel siempre trae información única, así que guardamos todo
-      // Solo advertimos sobre registros similares para revisión manual
+      // Detectar duplicados exactos: si encontramos uno, detener la importación
+      // Los archivos son incrementales, así que cuando encontramos un duplicado significa
+      // que ya hemos llegado a registros que ya estaban importados
       try {
         const expenseDate = new Date(bankRow.bookingDate);
         
-        // Normalizar fecha al inicio del día para comparación
+        // Normalizar fecha al inicio del día para comparación exacta
         const expenseDateStart = new Date(expenseDate.getFullYear(), expenseDate.getMonth(), expenseDate.getDate());
         const expenseDateEnd = new Date(expenseDate.getFullYear(), expenseDate.getMonth(), expenseDate.getDate(), 23, 59, 59, 999);
         
-        // Advertencia: Buscar registros similares (sospechosos pero no exactos)
-        // Solo advertir, no bloquear - el Excel siempre trae información única
+        // Buscar duplicado EXACTO: misma fecha, misma descripción, mismo importe, misma fuente
+        const duplicateExpense = await prisma.expense.findFirst({
+          where: {
+            date: {
+              gte: expenseDateStart,
+              lte: expenseDateEnd
+            },
+            description: bankRow.description,
+            amount: bankRow.amount, // Importe exacto (sin tolerancia)
+            source: bankRow.source
+          }
+        });
+
+        // Si encontramos un duplicado exacto, detener la importación
+        if (duplicateExpense) {
+          console.log(`\n🛑 Duplicado encontrado en fila ${i + 1}. Deteniendo importación...`);
+          console.log(`   Registro duplicado: ${bankRow.description} - ${bankRow.amount}€ - ${bankRow.bookingDate}`);
+          console.log(`   ✅ Se importaron ${imported.length} registros nuevos antes del duplicado`);
+          
+          return {
+            summary: {
+              totalRows: data.length,
+              imported: imported.length,
+              skipped: skipped.length,
+              warnings: warnings.length,
+              errors: errors.length,
+              stoppedAtDuplicate: true,
+              duplicateFoundAt: i + 1
+            },
+            imported,
+            skipped,
+            warnings,
+            errors,
+            duplicate: {
+              row: i + 1,
+              data: bankRow,
+              existing: {
+                id: duplicateExpense.id,
+                date: duplicateExpense.date,
+                description: duplicateExpense.description,
+                amount: duplicateExpense.amount,
+                source: duplicateExpense.source
+              }
+            }
+          };
+        }
+
+        // Advertencia: Buscar registros similares (sospechosos pero no exactos) para información
+        // No bloqueamos, solo informamos
         const similarExpense = await prisma.expense.findFirst({
           where: {
             date: {
